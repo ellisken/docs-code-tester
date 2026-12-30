@@ -114,7 +114,6 @@ Then ask something like "test the code samples on this docs page". [`SKILL.md`](
   parameter shares an imported name, the script checks later uses against the import.
 - **Dynamic attributes cause false failures.** `st.session_state.messages` in Streamlit is one example.
 - **Missing optional extras can look like failures.** Install the extras the docs use before you trust the results.
-- **It reports moved Python modules as `env`, not `fail`.** Check `env` rows for modules inside a package you did install.
 - **Shell package checks are simple.** With `--network`, the script misreads parts of
   `pip install -r requirements.txt` and `pip install x && cd y` as package names.
 - **TypeScript needs `--node-project`.** The script reports only syntax, imports, members, and option names.
