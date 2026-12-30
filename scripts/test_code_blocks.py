@@ -16,10 +16,12 @@ What it checks (nothing is executed unless you pass --run):
            `brew install` formulae (formulae.brew.sh), and URLs passed to curl/wget.
   json     json.loads
   toml     tomllib, if the target interpreter has it
-  js       `node --check`, if node is installed (ts/tsx are reported as skipped)
+  js       `node --check`, if node is installed
+  ts/tsx   With --node-project: syntax, imports, members, and option names, checked by the
+           TypeScript compiler against the packages installed in that project.
 
 Usage:
-  test_code_blocks.py PAGE [PAGE ...] [--python PATH] [--network] [--run]
+  test_code_blocks.py PAGE [PAGE ...] [--python PATH] [--node-project DIR] [--network] [--run]
                       [--index] [--limit N] [--format md|json] [--only-problems]
 
 PAGE is a local .md file or an http(s) URL. With --index, each PAGE is treated as an
@@ -483,9 +485,37 @@ def check_other(block: Dict, python: str) -> List[Dict]:
         os.unlink(f.name)
         return [{"status": "pass" if p.returncode == 0 else "fail", "check": "node --check",
                  "detail": (p.stderr.strip().splitlines() or [""])[0]}]
-    if lang in TS_LANGS:
-        return [{"status": "skip", "check": lang, "detail": "TypeScript checking not implemented"}]
     return [{"status": "skip", "check": "lang", "detail": "no checker for `%s`" % (lang or "untagged")}]
+
+
+# --------------------------------------------------------------------------- typescript checks
+
+TS_HELPER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_ts.js")
+
+
+def check_typescript(blocks: List[Dict], project: Optional[str], local: set) -> None:
+    """Check all of a page's TypeScript blocks in one node process, which is much faster than one each."""
+    if not blocks:
+        return
+    problem = None
+    if not project:
+        problem = ("skip", "pass --node-project DIR to check TypeScript")
+    elif not shutil.which("node"):
+        problem = ("skip", "node not installed")
+    else:
+        job = {"project": project, "blocks": [
+            {"id": b["index"], "lang": b["lang"], "code": b["code"], "local": sorted(local)} for b in blocks]}
+        try:
+            p = subprocess.run(["node", TS_HELPER], input=json.dumps(job), capture_output=True, text=True, timeout=300)
+            res = json.loads(p.stdout) if p.returncode == 0 else {
+                "error": (p.stderr.strip().splitlines() or ["exit %d" % p.returncode])[-1]}
+        except Exception as e:  # noqa: BLE001
+            res = {"error": str(e)}
+        if "error" in res:
+            problem = ("error", "helper failed: %s" % res["error"])
+    for b in blocks:
+        b["results"] = ([{"status": problem[0], "check": b["lang"], "detail": problem[1]}] if problem
+                        else res["results"][str(b["index"])])
 
 
 # --------------------------------------------------------------------------- driver
@@ -499,8 +529,11 @@ def test_page(src: str, args) -> Dict:
     blocks = extract_blocks(md)
     local = {os.path.splitext(b["filename"])[0] for b in blocks if b["filename"].endswith(".py")}
     local |= set(args.local or [])
+    check_typescript([b for b in blocks if b["lang"] in TS_LANGS], args.node_project, local)
     for b in blocks:
         lang = b["lang"]
+        if lang in TS_LANGS:
+            continue
         if lang in PY_LANGS:
             b["results"] = check_python(b, args.python, local, args.run)
         elif lang in SHELL_LANGS or (lang in ("text", "", "txt", "plaintext") and looks_like_commands(b["code"])):
@@ -555,6 +588,8 @@ def main() -> int:
     ap.add_argument("pages", nargs="+", help="Markdown file paths or URLs")
     ap.add_argument("--python", default=sys.executable,
                     help="interpreter whose environment has the documented packages installed")
+    ap.add_argument("--node-project", metavar="DIR",
+                    help="project whose node_modules has typescript and the documented packages")
     ap.add_argument("--network", action="store_true", help="check repos, packages and URLs online")
     ap.add_argument("--run", action="store_true", help="also execute complete Python blocks (60s timeout)")
     ap.add_argument("--index", action="store_true", help="treat PAGES as llms.txt indexes and test every .md link")
