@@ -159,6 +159,27 @@ try:
 except SyntaxError as e:
     out["syntax"] = "line %s: %s" % (e.lineno, e.msg)
     print(json.dumps(out)); sys.exit(0)
+def is_namespace(mod):
+    # Separately installed packages can add modules to these, such as livekit.plugins.
+    if not hasattr(mod, "__path__"):
+        return False
+    if getattr(mod, "__file__", None) is None:
+        return True
+    try:
+        with open(mod.__file__, encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError):
+        return False
+    return "extend_path" in text or "declare_namespace" in text
+def moved_from(stmt, missing):
+    """If the sample names a module that its installed package lacks, return that package."""
+    node = ast.parse(stmt).body[0]
+    wanted = node.module if isinstance(node, ast.ImportFrom) else node.names[0].name
+    if "." not in missing or not (wanted + ".").startswith(missing + "."):
+        return None  # not installed at all, or a missing dependency of the package
+    parent = missing.rpartition(".")[0]
+    mod = sys.modules.get(parent)
+    return parent if mod is not None and not is_namespace(mod) else None
 ns = {}
 for stmt in job["imports"]:
     try:
@@ -169,8 +190,11 @@ for stmt in job["imports"]:
         env = isinstance(e, ModuleNotFoundError) or "not installed" in msg
         parent = getattr(e, "name", None) or ""
         mod = sys.modules.get(parent)
-        if mod is not None and getattr(mod, "__file__", None) is None:
-            env = True  # namespace package such as livekit.plugins: the plugin isn't installed
+        if mod is not None and is_namespace(mod):
+            env = True  # the plugin isn't installed
+        if isinstance(e, ModuleNotFoundError) and moved_from(stmt, parent):
+            env = False
+            msg = "`%s` is installed but has no module `%s`" % (moved_from(stmt, parent), parent)
         out["imports"].append({"stmt": stmt, "ok": False, "env": env,
                                "err": "%s: %s" % (type(e).__name__, msg)})
 def resolve(chain):

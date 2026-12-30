@@ -57,7 +57,7 @@ The exit code is 1 if any block has status `fail`.
 
 | Status | Meaning | What to do |
 |---|---|---|
-| `fail` | Syntax error, `cannot import name`, missing attribute, unknown keyword argument, unreachable repo, unknown package, invalid JSON/TOML | Verify by hand (step 4) |
+| `fail` | Syntax error, `cannot import name`, a module that the installed package doesn't have, missing attribute, unknown keyword argument, unreachable repo, unknown package, invalid JSON/TOML | Verify by hand (step 4) |
 | `env` | The environment doesn't have a module (often an optional plugin) | Install it and rerun, or ignore it if the page is about a plugin you're not testing |
 | `note` | Works with caveats: a deliberate fragment, `<placeholder>` values, shell commands in a `text` fence, output tagged as `shell`, unquoted `pkg[extra]` that zsh rejects | Style findings. Report the ones a reader would trip over |
 | `skip` | No checker for this language, or this machine doesn't have the CLI | Not a finding |
