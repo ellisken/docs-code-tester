@@ -89,7 +89,7 @@ Example output:
 | 4 | 77 | text | Install the LiveKit CLI / From Source | FAIL | fail git clone: `github.com/livekit/livekit-cli` is not a reachable repository ... |
 ```
 
-The exit code is 1 when any block fails, so the script can gate a docs CI job.
+The script can gate a docs CI job. It exits with 1 when any block fails, and with 2 when no block fails but the script can't load a page or finds no pages in an index.
 
 ## Using it as a skill
 
@@ -116,7 +116,6 @@ Then ask something like "test the code samples on this docs page". [`SKILL.md`](
 - **It reports moved Python modules as `env`, not `fail`.** Check `env` rows for modules inside a package you did install.
 - **Shell package checks are simple.** With `--network`, the script misreads parts of
   `pip install -r requirements.txt` and `pip install x && cd y` as package names.
-- **It doesn't fail the run when a page won't load.** The report says so, but the exit code is still 0.
 - **TypeScript needs `--node-project`.** The script reports only syntax, imports, members, and option names.
 - **Callables that take `**kwargs` skip the keyword check.**
 
