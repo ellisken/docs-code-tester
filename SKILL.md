@@ -51,7 +51,8 @@ Flags:
 - `--run`: also execute complete Python blocks (60s timeout). Only use this on docs you trust, in a sandbox.
 - `--format json`: machine-readable output for further triage.
 
-The exit code is 1 if any block has status `fail`.
+The exit code is 1 if any block has status `fail` or `error`. It's 2 if no block failed but the script couldn't load a page, or an
+index has no links to `.md` pages. In that case, fix the address and run it again, because the report is incomplete.
 
 ## 3. Read the statuses
 

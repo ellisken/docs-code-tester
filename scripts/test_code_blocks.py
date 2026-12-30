@@ -26,6 +26,11 @@ Usage:
 
 PAGE is a local .md file or an http(s) URL. With --index, each PAGE is treated as an
 llms.txt-style index and every linked .md page is tested (up to --limit pages).
+
+Exit codes:
+  0  Every page loaded and no block failed.
+  1  At least one block failed.
+  2  No block failed, but the script couldn't check a page or an index, so the report is incomplete.
 """
 
 import argparse
@@ -623,10 +628,19 @@ def main() -> int:
     ap.add_argument("--only-problems", action="store_true", help="hide blocks that passed or were skipped")
     args = ap.parse_args()
 
-    sources = []
+    sources, pages = [], []
     for p in args.pages:
-        sources.extend(expand_index(p, args.limit) if args.index else [p])
-    pages = []
+        if not args.index:
+            sources.append(p)
+            continue
+        try:
+            links = expand_index(p, args.limit)
+            problem = None if links else "the index has no links to .md pages"
+        except Exception as e:  # noqa: BLE001
+            links, problem = [], str(e)
+        sources.extend(links)
+        if problem:
+            pages.append({"page": p, "error": problem, "blocks": []})
     for s in sources:
         print("testing %s" % s, file=sys.stderr)
         pages.append(test_page(s, args))
@@ -635,7 +649,10 @@ def main() -> int:
     else:
         print(render_md(pages, args.only_problems))
     failed = any(block_status(b) in ("fail", "error") for p in pages for b in p.get("blocks", []))
-    return 1 if failed else 0
+    unchecked = [p for p in pages if p.get("error")]
+    for p in unchecked:
+        print("could not check %s: %s" % (p["page"], p["error"]), file=sys.stderr)
+    return 1 if failed else 2 if unchecked else 0
 
 
 if __name__ == "__main__":
