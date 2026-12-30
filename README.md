@@ -7,6 +7,7 @@ It's built for docs sites that publish Markdown versions of their pages. Point i
 - [`SKILL.md`](SKILL.md): instructions for a coding agent that cover setup, running, reading results, and verifying failures before reporting them.
 - [`scripts/test_code_blocks.py`](scripts/test_code_blocks.py): the checker. Standard library only, Python 3.9+.
 - [`findings/`](findings/): raw output from a sweep of an open-source doc set.
+- [`ROADMAP.md`](ROADMAP.md): where this project is heading.
 
 ## When to use it
 
