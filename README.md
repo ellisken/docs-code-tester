@@ -147,3 +147,9 @@ Need to confirm that samples produce the right output? See [If you also need to 
 python3 scripts/test_code_blocks.py tests/fixture.md --python .venv-docs/bin/python --network
 python3 scripts/test_code_blocks.py tests/fixture-ts.md --node-project docs-node
 ```
+
+To see how many mistakes the checker catches, run the recall test. It breaks working samples on purpose and scores the checker on each kind of mistake. Run it before and after you change a check, and compare the two tables. It needs Python 3.10 or later.
+
+```bash
+python3 tests/recall.py --show-misses
+```
